@@ -62,10 +62,32 @@ test.skipIf(!process.env.FUNNEL_TEST_DATABASE_URL)(
         await event(name, 'make-offer', 2);
       await event('landing-view', 'buy-now', 3);
       await event('landing-view', 'rent', 1, 'fr-fr', 'b');
+
+      // A reload inside the report does not count as a new entry.
+      t = Date.parse('2026-01-01T23:59:58Z');
+      await event('landing-view', 'buy-now', 1, 'en-gb', 'c');
+      await event('landing-view', 'buy-now', 1, 'en-gb', 'c');
+      await event('buy-box-submit', 'buy-now', 1, 'en-gb', 'c');
+
+      // Steps without an entry, and those before the first view, must not count.
+      await event('buy-box-submit', 'rent', 1, 'en-gb', 'd');
+      await event('buy-box-submit', 'rent', 1, 'de-de', 'e');
+      await event('landing-view', 'rent', 1, 'de-de', 'e');
+      await event('contact-completed', 'rent', 1, 'de-de', 'e');
+
+      // A second view cannot move the 24-hour conversion deadline.
+      t = Date.parse('2026-01-02T00:00:00Z');
+      await event('landing-view', 'make-offer', 1, 'nl-nl', 'f');
+      await event('buy-box-submit', 'make-offer', 1, 'nl-nl', 'f');
+      await event('contact-completed', 'make-offer', 1, 'nl-nl', 'f');
+      t = Date.parse('2026-01-02T23:59:59Z');
+      await event('landing-view', 'make-offer', 1, 'nl-nl', 'f');
+      await event('lead-confirmed', 'make-offer', 1, 'nl-nl', 'f');
+
       const values: unknown[] = [];
       const params: Record<string, unknown> = {
         startDate: new Date('2026-01-02'),
-        endDate: new Date('2026-01-03'),
+        endDate: new Date('2026-01-09'),
         lookback: new Date('2026-01-01'),
         eventType: 2,
       };
@@ -76,7 +98,15 @@ test.skipIf(!process.env.FUNNEL_TEST_DATABASE_URL)(
       const { rows } = await db.query(sql, values);
       const segment = (method: string, locale = 'nl-be') =>
         rows.find(row => row.locale === locale && row.method === method);
-      expect(rows).toHaveLength(14);
+      expect(rows).toHaveLength(28);
+      expect(segment('purchases', 'en-gb')).toBeUndefined();
+      expect(segment('rent', 'de-de')).toMatchObject({ visits: 1, submitted: 0, contacts: 0 });
+      expect(segment('make-offer', 'nl-nl')).toMatchObject({
+        visits: 1,
+        submitted: 1,
+        contacts: 1,
+        completed: 0,
+      });
       expect(segment('purchases')).toEqual({
         method: 'purchases',
         theme: 'modern',
