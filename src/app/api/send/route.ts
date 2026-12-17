@@ -11,6 +11,7 @@ import { parseRequest } from '@/lib/request';
 import { badRequest, forbidden, json, serverError } from '@/lib/response';
 import { anyObjectParam, urlOrPathParam } from '@/lib/schema';
 import { safeDecodeURI, safeDecodeURIComponent } from '@/lib/url';
+import { hashUrlIds } from '@/lib/url-ids';
 import { createSession, saveEvent, saveSessionData } from '@/queries/sql';
 
 interface Cache {
@@ -87,8 +88,8 @@ export async function POST(request: Request) {
       hostname,
       screen,
       language,
-      url,
-      referrer,
+      url: receivedUrl,
+      referrer: receivedReferrer,
       name,
       data,
       title,
@@ -103,6 +104,10 @@ export async function POST(request: Request) {
     } = payload;
 
     const sourceId = websiteId || pixelId || linkId;
+
+    // Record ids never reach the database as they came: see hashUrlIds
+    const url = hashUrlIds(receivedUrl);
+    const referrer = hashUrlIds(receivedReferrer);
 
     // Cache check
     let cache: Cache | null = null;
