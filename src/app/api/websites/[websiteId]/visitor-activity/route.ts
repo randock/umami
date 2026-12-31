@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { parseRequest } from '@/lib/request';
 import { json, badRequest, unauthorized } from '@/lib/response';
-import { canViewAllWebsites } from '@/permissions';
+import { canReadExports } from '@/permissions/export';
 import { getVisitorActivity } from '@/queries/sql/visitors/getVisitorActivity';
 
 const commaSeparated = (value?: string) =>
@@ -37,7 +37,7 @@ export async function GET(
 
   // the response reaches beyond this website, to the others the same visitor
   // has been seen on, so a share token is deliberately not enough
-  if (!(await canViewAllWebsites(auth))) {
+  if (!(await canReadExports(auth))) {
     return unauthorized();
   }
 

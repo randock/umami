@@ -1,11 +1,11 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { parseRequest } from '@/lib/request';
-import { canViewAllWebsites } from '@/permissions';
+import { canReadExports } from '@/permissions/export';
 import { getLandingFunnel } from '@/queries/sql/reports/getLandingFunnel';
 import { GET } from './route';
 
 vi.mock('@/lib/request', () => ({ parseRequest: vi.fn() }));
-vi.mock('@/permissions', () => ({ canViewAllWebsites: vi.fn() }));
+vi.mock('@/permissions/export', () => ({ canReadExports: vi.fn() }));
 vi.mock('@/queries/sql/reports/getLandingFunnel', () => ({ getLandingFunnel: vi.fn() }));
 
 beforeEach(() => {
@@ -22,7 +22,7 @@ const get = (days = '') =>
   GET(new Request(`https://example.test/api/websites/landing-funnel${days}`));
 
 test('requires permission across all websites', async () => {
-  vi.mocked(canViewAllWebsites).mockResolvedValue(false);
+  vi.mocked(canReadExports).mockResolvedValue(false);
   expect((await get()).status).toBe(401);
   expect(getLandingFunnel).not.toHaveBeenCalled();
 });
@@ -33,7 +33,7 @@ test('rejects unbounded ranges before running a query', async () => {
 });
 
 test('uses a bounded default and prevents public caching', async () => {
-  vi.mocked(canViewAllWebsites).mockResolvedValue(true);
+  vi.mocked(canReadExports).mockResolvedValue(true);
   const data = { startAt: '2026-01-01T00:00:00Z', endAt: '2026-01-08T00:00:00Z', segments: [] };
   vi.mocked(getLandingFunnel).mockResolvedValue(data);
   const result = await get();
